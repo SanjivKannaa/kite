@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_bg">#0B1220</color>
+    <style name="Theme.Kite" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B1220</item>
+        <item name="android:statusBarColor">#121A2B</item>
+        <item name="android:navigationBarColor">#0B1220</item>
+    </style>
+</resources>

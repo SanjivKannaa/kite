@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The server is https with a cert from the magickite lab CA (bundled). The PC agent is plain http on its
+     Tailscale address: that traffic is already encrypted end to end by WireGuard, so cleartext is allowed. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/magickite_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
