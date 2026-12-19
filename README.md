@@ -1,0 +1,68 @@
+# kite — monitor and control the server and the PC
+
+```
+ Android app (kite.apk) ──https──▶ nginx kite.magickite ──▶ kite agent on magickite (127.0.0.1:8130)
+        │                                                       ▲
+        └──────http over Tailscale──▶ kite.exe on the PC ───────┘ (Windows dashboard shows the server through it)
+                                    (100.x:8130 + 127.0.0.1:8130)
+```
+
+One Go program (`agent/`) runs on both machines. It samples metrics every 2 s (keeps 30 min of history), and offers
+preset actions. Every request needs the machine's token, except the dashboard opened on the PC itself.
+
+| | Server (magickite) | PC (Windows) |
+|---|---|---|
+| Metrics | CPU (per core, temp), RAM/swap, load, disks, disk I/O, network, temps, fans, battery, containers | CPU, RAM, **GPU load / VRAM / temp / power / clocks / fan** (nvidia-smi; other GPUs: load + VRAM from Windows counters), **game in front + process using the GPU**, disks, network, temps + fans via LibreHardwareMonitor |
+| Control | Docker containers start / stop / restart, DB lab up / down / status | Media keys, volume, lock, screen off, sleep, restart / shut down (30 s, cancellable), end a process |
+| Remote | sends Wake-on-LAN for the PC (`wake: true`) | **live screen view** (view only), **Turn on** from the phone via the server |
+| Not offered | shell, killing processes, reboot | shell, remote mouse/keyboard |
+
+## Install
+1. **Server**: already running (`systemctl --user status kite`). Publish it once with
+   `sudo ~/work/tools/kite/deploy/install-magickite.sh` (cert SAN, nginx vhost `kite.magickite`, landing card, and the
+   downloads https://magickite/kite.apk and https://magickite/kite.exe).
+2. **PC**: download https://magickite/kite.exe and run it. It copies itself to `%LOCALAPPDATA%\kite`, starts with
+   Windows, asks once for admin to add the firewall rule (TCP 8130 from the tailnet only) and opens the dashboard.
+   Tray icon: Open dashboard, Pair phone, Start with Windows, Quit.
+   - To show the server in the PC dashboard: on the server run `~/work/tools/kite/bin/kite pair`, copy the
+     `kite://` link, PC dashboard → **Add machine** → paste.
+   - Optional, for CPU temperature and fans: run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+     as admin with Options → Remote Web Server → Run (port 8085). kite reads http://127.0.0.1:8085/data.json.
+3. **Phone**: install https://magickite/kite.apk (Tailscale on). **+** → **Scan QR code**: PC dashboard → **Pair phone**
+   shows a QR for each machine (the server's too). Or open a `kite://` link on the phone.
+
+## Turn the PC on from the phone (Wake-on-LAN)
+The phone can't wake the PC itself over Tailscale, so it asks the server (same LAN, always on) to send the magic
+packet. The app remembers the PC's MAC while the PC is on; when it's off the card shows **Turn on**. One-time PC setup:
+- BIOS/UEFI: enable "Wake on LAN" / "Power on by PCI-E" (and disable "ErP"/deep sleep if present).
+- Device Manager → network adapter → Power Management: "Allow this device to wake the computer" + "Only allow a magic
+  packet"; Advanced: "Wake on Magic Packet" = Enabled.
+- Control Panel → Power Options → "Choose what the power buttons do": turn off **Fast startup** (it blocks WoL from shutdown).
+- Works reliably over Ethernet. Over Wi-Fi most PCs only wake from sleep, not from shut down.
+
+## Config
+`~/.config/kite/config.json` (server) or `%LOCALAPPDATA%\kite\config.json` (PC), created on first start, mode 600.
+- `token`: rotate by editing it and restarting; re-pair the phone afterwards.
+- `actions`: `{"id","label","group","cmd":[argv…],"confirm"}`. Commands run without a shell, 15 min timeout.
+- `allow_kill`, `builtins` (Windows power/media), `docker`, `gpu` (`none`/`auto`/`nvidia`; keep `none` on magickite:
+  nvidia-smi wakes its dGPU), `lhm_url`, `listen` (`tailscale:8130` = this machine's 100.x address only), `public_url`.
+- `local_ui`: the dashboard on 127.0.0.1 works without the token (needs the `X-Kite` header, a loopback Host and no
+  proxy headers). PC only; never behind nginx.
+
+## Build
+```bash
+./build.sh            # agent: bin/kite (linux) + bin/kite.exe (windows tray app), then android/dist/kite.apk
+./build.sh --no-apk
+systemctl --user restart kite
+```
+The APK builds in Docker (`bb-android-build` image, Gradle cache volume shared with bb-android). Signing key:
+`android/keystore/` (gitignored) — keep a copy, or the phone can't update in place. Bump `KITE_VERSION_CODE` for updates.
+
+## API (all need `Authorization: Bearer <token>`)
+`GET /v1/info · /v1/metrics · /v1/history?since=<ms> · /v1/processes · /v1/containers · /v1/jobs · /v1/pair`,
+`POST /v1/actions/{id} · /v1/containers/{id}/{start|stop|restart} · /v1/processes/{pid}/kill`.
+PC dashboard only: `GET/POST /v1/peers`, `DELETE /v1/peers/{name}`, `/peer/{name}/v1/…` (proxied with the peer's token).
+
+## Not tested yet
+The Windows-specific code (tray, GPU counters, nvidia-smi, foreground window, power/media actions, firewall, autostart)
+compiles but has only been run on Linux. Check on first install; the log is `%LOCALAPPDATA%\kite\kite.log`.
