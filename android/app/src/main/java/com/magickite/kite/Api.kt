@@ -30,6 +30,7 @@ object Store {
         val a = JSONArray()
         ms.forEach { a.put(JSONObject().put("name", it.name).put("url", it.url).put("token", it.token).put("mac", it.mac ?: "").put("lanIp", it.lanIp ?: "")) }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("machines", a.toString()).apply()
+        WidgetSync.kick(ctx) // home-screen widgets follow the machine list
     }
 
     /** kite://add?name=…&url=…&token=… */

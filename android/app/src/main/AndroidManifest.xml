@@ -33,5 +33,14 @@
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="fullSensor"
             tools:replace="screenOrientation" />
+        <!-- home-screen widgets (HomeWidgets.kt) -->
+        <receiver android:name=".StatusWidgetReceiver" android:exported="true" android:label="kite status">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_status" />
+        </receiver>
+        <receiver android:name=".ControlsWidgetReceiver" android:exported="true" android:label="kite PC controls">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_controls" />
+        </receiver>
     </application>
 </manifest>

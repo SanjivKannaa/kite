@@ -32,17 +32,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_OPEN = "open" } // machine name, from a home-screen widget tap
     private val pendingLink = mutableStateOf<String?>(null)
+    private val pendingOpen = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingLink.value = intent?.dataString
-        setContent { MaterialTheme(colorScheme = KiteColors) { App(pendingLink) } }
+        pendingOpen.value = intent?.getStringExtra(EXTRA_OPEN)
+        setContent { MaterialTheme(colorScheme = KiteColors) { App(pendingLink, pendingOpen) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pendingLink.value = intent.dataString
+        pendingOpen.value = intent.getStringExtra(EXTRA_OPEN)
     }
 }
 
@@ -50,7 +54,7 @@ class MainActivity : ComponentActivity() {
 data class Live(val info: Info? = null, val snap: Snap? = null, val error: String? = null)
 
 @Composable
-fun App(pendingLink: MutableState<String?>) {
+fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>) {
     val ctx = LocalContext.current
     var machines by remember { mutableStateOf(Store.load(ctx)) }
     var open by remember { mutableStateOf<Machine?>(null) }
@@ -62,6 +66,10 @@ fun App(pendingLink: MutableState<String?>) {
     LaunchedEffect(pendingLink.value) {
         pendingLink.value?.let { Store.parseLink(it)?.let { m -> adding = m; showAdd = true } }
         pendingLink.value = null
+    }
+    LaunchedEffect(pendingOpen.value) {
+        pendingOpen.value?.let { n -> machines.firstOrNull { it.name == n }?.let { open = it; showAdd = false } }
+        pendingOpen.value = null
     }
 
     Surface(color = K.bg, modifier = Modifier.fillMaxSize()) {

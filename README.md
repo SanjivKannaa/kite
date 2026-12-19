@@ -31,6 +31,16 @@ preset actions. Every request needs the machine's token, except the dashboard op
 3. **Phone**: install https://magickite/kite.apk (Tailscale on). **+** → **Scan QR code**: PC dashboard → **Pair phone**
    shows a QR for each machine (the server's too). Or open a `kite://` link on the phone.
 
+## Home-screen widgets (Android)
+Long-press the home screen → Widgets → kite:
+- **kite status** (4×2, resizable): every machine with CPU, RAM, temperature; for the PC also GPU load/temp and the game
+  or app using the GPU. Tap a machine to open it in the app; **Turn on** appears when the PC is off.
+- **kite PC controls** (3×3, resizable): PC load, Lock, Screen off, ⏮ ⏯ ⏭, Vol − / Mute / Vol +. When the PC is off it
+  shows one big **Turn on** button (Wake-on-LAN via the server).
+
+They refresh every 15 minutes (Android's minimum for background work), when you tap ↻, after a button press, and
+whenever the app's machine list changes. Shut down / restart stay in the app, behind a confirmation.
+
 ## Turn the PC on from the phone (Wake-on-LAN)
 The phone can't wake the PC itself over Tailscale, so it asks the server (same LAN, always on) to send the magic
 packet. The app remembers the PC's MAC while the PC is on; when it's off the card shows **Turn on**. One-time PC setup:
