@@ -1,0 +1,15 @@
+# build output
+bin/
+android/.gradle/
+android/build/
+android/app/build/
+android/dist/
+android/local.properties
+*.apk
+# signing key and its password: never commit
+android/keystore/
+*.jks
+# runtime config holds the token
+config.json
+agent/kite
+agent/kite.exe
