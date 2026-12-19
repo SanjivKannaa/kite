@@ -43,6 +43,7 @@ type Config struct {
 	AllowKill bool     `json:"allow_kill"`        // clients may end processes
 	Builtins  bool     `json:"builtins"`          // OS power/media actions (Windows)
 	Screen    *bool    `json:"screen,omitempty"`  // clients may view the screen (default: on for Windows)
+	Control   *bool    `json:"control,omitempty"` // clients may move the mouse and type (default: on for Windows, needs screen)
 	Wake      bool     `json:"wake"`              // this machine sends Wake-on-LAN packets for the phone (server)
 	Actions   []Action `json:"actions"`
 	Peers     []Peer   `json:"peers,omitempty"`
@@ -141,6 +142,16 @@ func (c *Config) Save() error {
 func (c *Config) screenOn() bool {
 	if c.Screen != nil {
 		return *c.Screen
+	}
+	return runtime.GOOS == "windows"
+}
+
+func (c *Config) controlOn() bool {
+	if !c.screenOn() {
+		return false
+	}
+	if c.Control != nil {
+		return *c.Control
 	}
 	return runtime.GOOS == "windows"
 }

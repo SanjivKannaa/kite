@@ -42,6 +42,50 @@ func (s *Server) screen(w http.ResponseWriter, r *http.Request) {
 	w.Write(img)
 }
 
+// ---- remote control ----
+
+// InputEvent: t = move | down | up | click | scroll | text | key.
+// x, y are 0..1 within the picture the client sees (all monitors, or the primary one if m = "primary").
+type InputEvent struct {
+	T string  `json:"t"`
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	B string  `json:"b,omitempty"` // left | right | middle
+	N int     `json:"n,omitempty"` // scroll notches, + = up
+	S string  `json:"s,omitempty"` // text to type
+	K string  `json:"k,omitempty"` // key or combo: enter, esc, ctrl+c, alt+tab, win+d …
+}
+
+var inputMu sync.Mutex
+
+func (s *Server) input(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.controlOn() || !screenSupported {
+		errJSON(w, 403, "remote control is off on this machine (control: false)")
+		return
+	}
+	var body struct {
+		M      string       `json:"m"`
+		Events []InputEvent `json:"events"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil || len(body.Events) > 200 {
+		errJSON(w, 400, "bad json")
+		return
+	}
+	inputMu.Lock()
+	defer inputMu.Unlock()
+	for _, e := range body.Events {
+		if len(e.S) > 2000 {
+			errJSON(w, 400, "text too long")
+			return
+		}
+		if err := sendInput(e, body.M == "primary"); err != nil {
+			errJSON(w, 400, err.Error())
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 // ---- Wake-on-LAN ----
 
 type LAN struct {

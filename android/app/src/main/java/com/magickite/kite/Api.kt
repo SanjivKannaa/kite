@@ -83,6 +83,22 @@ object Api {
             c.inputStream.readBytes()
         } finally { c.disconnect() }
     }
+    /** Mouse/keyboard events for the PC (see InputEvent in the agent). */
+    suspend fun input(m: Machine, events: JSONArray, primary: Boolean) = withContext(Dispatchers.IO) {
+        val c = URL(m.url + "/v1/input").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5000; c.readTimeout = 8000
+            c.setRequestProperty("Authorization", "Bearer " + m.token)
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(JSONObject().put("m", if (primary) "primary" else "all").put("events", events).toString().toByteArray()) }
+            val code = c.responseCode
+            if (code >= 400) {
+                val body = c.errorStream?.bufferedReader()?.readText() ?: ""
+                throw ApiError(runCatching { JSONObject(body).getString("error") }.getOrNull() ?: "HTTP $code")
+            }
+            c.inputStream.close()
+        } finally { c.disconnect() }
+    }
     /** Ask [via] (the server, always on) to send a Wake-on-LAN packet to [target]. */
     suspend fun wake(via: Machine, target: Machine): Int = withContext(Dispatchers.IO) {
         val c = URL(via.url + "/v1/wake").openConnection() as HttpURLConnection
@@ -112,7 +128,7 @@ data class Lan(val mac: String, val ip: String, val wired: Boolean, val iface: S
 
 data class Info(
     val name: String, val kind: String, val os: String, val docker: Boolean, val allowKill: Boolean, val actions: List<ActionDef>,
-    val screen: Boolean = false, val wake: Boolean = false, val lan: Lan? = null,
+    val screen: Boolean = false, val wake: Boolean = false, val lan: Lan? = null, val control: Boolean = false,
 ) {
     val isPC get() = kind == "pc"
     companion object {
@@ -121,6 +137,7 @@ data class Info(
             (o.optJSONArray("actions") ?: JSONArray()).objs().map { ActionDef(it.getString("id"), it.optString("label"), it.optString("group", "Actions"), it.optBoolean("confirm")) },
             o.optBoolean("screen"), o.optBoolean("wake"),
             o.optJSONObject("lan")?.let { Lan(it.optString("mac"), it.optString("ip"), it.optBoolean("wired"), it.optString("iface")) },
+            o.optBoolean("control"),
         )
     }
 }

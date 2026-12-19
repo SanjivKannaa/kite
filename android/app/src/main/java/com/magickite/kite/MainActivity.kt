@@ -238,9 +238,9 @@ fun MachineCard(m: Machine, l: Live?, modifier: Modifier, wakingSince: Long? = n
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddScreen(prefill: Machine?, onDone: (Machine?) -> Unit) {
-    var name by remember { mutableStateOf(prefill?.name ?: "") }
-    var url by remember { mutableStateOf(prefill?.url ?: "") }
-    var token by remember { mutableStateOf(prefill?.token ?: "") }
+    var name by remember(prefill) { mutableStateOf(prefill?.name ?: "") }
+    var url by remember(prefill) { mutableStateOf(prefill?.url ?: "") }
+    var token by remember(prefill) { mutableStateOf(prefill?.token ?: "") }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pasted by remember { mutableStateOf("") }

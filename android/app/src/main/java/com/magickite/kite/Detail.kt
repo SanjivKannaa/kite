@@ -101,7 +101,7 @@ fun DetailScreen(m: Machine, onBack: () -> Unit) {
                 }
             } else when (cur) {
                 "Overview" -> Overview(i, s, hist, histTick)
-                "Screen" -> ScreenView(m)
+                "Screen" -> ScreenView(m, i.control)
                 "Control" -> Control(i) { a ->
                     val go: suspend () -> Unit = {
                         try {

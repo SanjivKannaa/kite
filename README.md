@@ -14,8 +14,8 @@ preset actions. Every request needs the machine's token, except the dashboard op
 |---|---|---|
 | Metrics | CPU (per core, temp), RAM/swap, load, disks, disk I/O, network, temps, fans, battery, containers | CPU, RAM, **GPU load / VRAM / temp / power / clocks / fan** (nvidia-smi; other GPUs: load + VRAM from Windows counters), **game in front + process using the GPU**, disks, network, temps + fans via LibreHardwareMonitor |
 | Control | Docker containers start / stop / restart, DB lab up / down / status | Media keys, volume, lock, screen off, sleep, restart / shut down (30 s, cancellable), end a process |
-| Remote | sends Wake-on-LAN for the PC (`wake: true`) | **live screen view** (view only), **Turn on** from the phone via the server |
-| Not offered | shell, killing processes, reboot | shell, remote mouse/keyboard |
+| Remote | sends Wake-on-LAN for the PC (`wake: true`) | **live screen + remote control** (tap = click, hold = right-click, drag, two-finger scroll, live typing, shortcut keys), **Turn on** from the phone via the server |
+| Not offered | shell, killing processes, reboot | shell |
 
 ## Install
 1. **Server**: already running (`systemctl --user status kite`). Publish it once with
@@ -44,6 +44,8 @@ packet. The app remembers the PC's MAC while the PC is on; when it's off the car
 `~/.config/kite/config.json` (server) or `%LOCALAPPDATA%\kite\config.json` (PC), created on first start, mode 600.
 - `token`: rotate by editing it and restarting; re-pair the phone afterwards.
 - `actions`: `{"id","label","group","cmd":[argv…],"confirm"}`. Commands run without a shell, 15 min timeout.
+- `screen` / `control` (PC; default on for Windows): live screen view, and mouse/keyboard control from the phone.
+  Control uses Windows SendInput as the logged-in user, so it can't touch the lock screen or admin (UAC) windows.
 - `allow_kill`, `builtins` (Windows power/media), `docker`, `gpu` (`none`/`auto`/`nvidia`; keep `none` on magickite:
   nvidia-smi wakes its dGPU), `lhm_url`, `listen` (`tailscale:8130` = this machine's 100.x address only), `public_url`.
 - `local_ui`: the dashboard on 127.0.0.1 works without the token (needs the `X-Kite` header, a loopback Host and no
@@ -60,7 +62,8 @@ The APK builds in Docker (`bb-android-build` image, Gradle cache volume shared w
 
 ## API (all need `Authorization: Bearer <token>`)
 `GET /v1/info · /v1/metrics · /v1/history?since=<ms> · /v1/processes · /v1/containers · /v1/jobs · /v1/pair`,
-`POST /v1/actions/{id} · /v1/containers/{id}/{start|stop|restart} · /v1/processes/{pid}/kill`.
+`GET /v1/screen?w=&q=&m=primary` (JPEG), `POST /v1/actions/{id} · /v1/containers/{id}/{start|stop|restart} ·
+/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/input {m, events:[{t:move|down|up|click|scroll|text|key, x, y, b, n, s, k}]}`.
 PC dashboard only: `GET/POST /v1/peers`, `DELETE /v1/peers/{name}`, `/peer/{name}/v1/…` (proxied with the peer's token).
 
 ## Not tested yet
