@@ -41,6 +41,30 @@ Long-press the home screen → Widgets → kite:
 They refresh every 15 minutes (Android's minimum for background work), when you tap ↻, after a button press, and
 whenever the app's machine list changes. Shut down / restart stay in the app, behind a confirmation.
 
+## Push alerts (Android)
+Every agent watches its own machine and the phone app gets a notification within a second when something goes
+critical, and another when it clears. No Google/Firebase involved: the app keeps a long-poll connection to each machine
+over the tailnet (a foreground service, shown as a silent "Watching for alerts" notification you can hide).
+
+Default rules (per machine, in the `alerts` part of its config.json; thresholds: `0`/missing = default, negative = off):
+| rule | default | key |
+|---|---|---|
+| CPU | ≥ 95 % for 5 min | `cpu` |
+| Memory | ≥ 95 % for 2 min | `mem` |
+| Any disk | ≥ 90 % full | `disk` |
+| CPU temperature | ≥ 95 °C for 1 min | `cpu_temp` |
+| GPU temperature | ≥ 87 °C for 1 min | `gpu_temp` |
+| On battery (power cut / charger out), battery ≤ 20 % | servers | `battery` (true/false) |
+| Machine just booted | servers | `reboot` (true/false) |
+| Container crashed (non-zero exit, not stopped by you), OOM-killed, unhealthy | with docker | `containers` (true/false) |
+
+`"ignore": ["container-name", "disk:/mnt/x"]` silences single containers or alert keys; `"off": true` turns alerts off
+on that machine. Example: `"alerts": {"cpu": 98, "gpu_temp": 90, "ignore": ["monitoring-cadvisor-1"]}`, then restart kite.
+
+On the phone: 🔔 on the home screen → Alerts: on/off switch, active alerts, recent history, **Send test alert**. For
+alerts to arrive while the phone sleeps, tap **Allow background use** there (battery optimisation off for kite).
+The PC needs kite.exe 0.5+ for its alerts.
+
 ## Turn the PC on from the phone (Wake-on-LAN)
 The phone can't wake the PC itself over Tailscale, so it asks the server (same LAN, always on) to send the magic
 packet. The app remembers the PC's MAC while the PC is on; when it's off the card shows **Turn on**. One-time PC setup:
@@ -73,7 +97,8 @@ The APK builds in Docker (`bb-android-build` image, Gradle cache volume shared w
 ## API (all need `Authorization: Bearer <token>`)
 `GET /v1/info · /v1/metrics · /v1/history?since=<ms> · /v1/processes · /v1/containers · /v1/jobs · /v1/pair`,
 `GET /v1/screen?w=&q=&m=primary` (JPEG), `POST /v1/actions/{id} · /v1/containers/{id}/{start|stop|restart} ·
-/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/input {m, events:[{t:move|down|up|click|scroll|text|key, x, y, b, n, s, k}]}`.
+/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/alerts/test`, `GET /v1/alerts?after=<id>&wait=<s≤55>` (long poll:
+`{events, active, last}`), `POST /v1/input {m, events:[{t:move|down|up|click|scroll|text|key, x, y, b, n, s, k}]}`.
 PC dashboard only: `GET/POST /v1/peers`, `DELETE /v1/peers/{name}`, `/peer/{name}/v1/…` (proxied with the peer's token).
 
 ## Not tested yet

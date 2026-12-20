@@ -167,7 +167,8 @@ type Sampler struct {
 		model          string
 		cores, threads int
 	}
-	plat platform
+	plat     platform
+	onSample func(Snapshot) // alert rules
 }
 
 type platform interface {
@@ -315,6 +316,9 @@ func (s *Sampler) sample(ctx context.Context) {
 		s.procs = procs
 	}
 	s.mu.Unlock()
+	if s.onSample != nil {
+		s.onSample(snap)
+	}
 }
 
 func skipNIC(name string) bool {

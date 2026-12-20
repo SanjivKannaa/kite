@@ -62,8 +62,11 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	sampler := newSampler(cfg)
+	alerts := newAlerts(cfg)
+	sampler.onSample = alerts.Check
 	go sampler.Run(ctx)
-	srv := &Server{cfg: cfg, sampler: sampler, actions: newActions(cfg), tsAddr: tailnetAddr}
+	alerts.Run(ctx, sampler)
+	srv := &Server{cfg: cfg, sampler: sampler, actions: newActions(cfg), alerts: alerts, tsAddr: tailnetAddr}
 	h := srv.routes()
 	ok := false
 	for _, l := range cfg.Listen {

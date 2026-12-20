@@ -20,7 +20,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 )
 
-const version = "0.3.0"
+const version = "0.5.0"
 
 //go:embed web
 var webFS embed.FS
@@ -29,6 +29,7 @@ type Server struct {
 	cfg     *Config
 	sampler *Sampler
 	actions *Actions
+	alerts  *Alerts
 	tsAddr  func() string // current tailnet address, "" if none
 }
 
@@ -157,6 +158,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/screen", s.auth(s.screen))
 	mux.HandleFunc("POST /v1/wake", s.auth(s.wake))
 	mux.HandleFunc("POST /v1/input", s.auth(s.input))
+	mux.HandleFunc("GET /v1/alerts", s.auth(s.alerts.handle))
+	mux.HandleFunc("POST /v1/alerts/test", s.auth(s.alerts.test))
 
 	// Local dashboard only: other machines (peers) shown through this agent, so their tokens never reach the browser.
 	mux.HandleFunc("GET /v1/peers", s.localOnly(func(w http.ResponseWriter, r *http.Request) {
@@ -197,6 +200,7 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 		"name": s.cfg.Name, "kind": s.cfg.Kind, "os": runtime.GOOS, "version": version,
 		"docker": s.cfg.Docker, "allowKill": s.cfg.AllowKill, "actions": acts, "local": s.localUI(r),
 		"screen": s.cfg.screenOn() && screenSupported, "control": s.cfg.controlOn() && screenSupported, "wake": s.cfg.Wake, "lan": lanInfo(),
+		"alerts": !s.cfg.Alerts.Off,
 	})
 }
 

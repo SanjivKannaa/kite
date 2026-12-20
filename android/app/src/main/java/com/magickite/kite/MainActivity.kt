@@ -32,21 +32,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    companion object { const val EXTRA_OPEN = "open" } // machine name, from a home-screen widget tap
+    companion object {
+        const val EXTRA_OPEN = "open" // machine name, from a home-screen widget or alert tap
+        const val EXTRA_ALERTS = "alerts" // open the alerts screen
+    }
     private val pendingLink = mutableStateOf<String?>(null)
     private val pendingOpen = mutableStateOf<String?>(null)
+    private val pendingAlerts = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingLink.value = intent?.dataString
         pendingOpen.value = intent?.getStringExtra(EXTRA_OPEN)
-        setContent { MaterialTheme(colorScheme = KiteColors) { App(pendingLink, pendingOpen) } }
+        pendingAlerts.value = intent?.getBooleanExtra(EXTRA_ALERTS, false) == true
+        Alerting.channels(this)
+        Alerting.sync(this)
+        setContent { MaterialTheme(colorScheme = KiteColors) { App(pendingLink, pendingOpen, pendingAlerts) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pendingLink.value = intent.dataString
         pendingOpen.value = intent.getStringExtra(EXTRA_OPEN)
+        pendingAlerts.value = intent.getBooleanExtra(EXTRA_ALERTS, false)
     }
 }
 
@@ -54,12 +62,26 @@ class MainActivity : ComponentActivity() {
 data class Live(val info: Info? = null, val snap: Snap? = null, val error: String? = null)
 
 @Composable
-fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>) {
+fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>, pendingAlerts: MutableState<Boolean>) {
     val ctx = LocalContext.current
     var machines by remember { mutableStateOf(Store.load(ctx)) }
     var open by remember { mutableStateOf<Machine?>(null) }
+    var showAlerts by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf<Machine?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    // ask once for the notification permission (Android 13+), so alerts can show
+    val askNotify = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(machines.isNotEmpty()) {
+        val p = Alerting.prefs(ctx)
+        if (machines.isNotEmpty() && Alerting.enabled(ctx) && !Alerting.canNotify(ctx) && android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("asked", false)) {
+            p.edit().putBoolean("asked", true).apply()
+            askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    LaunchedEffect(pendingAlerts.value) {
+        if (pendingAlerts.value) { showAlerts = true; open = null; showAdd = false }
+        pendingAlerts.value = false
+    }
 
     fun save(ms: List<Machine>) { machines = ms; Store.save(ctx, ms) }
 
@@ -68,7 +90,7 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>) 
         pendingLink.value = null
     }
     LaunchedEffect(pendingOpen.value) {
-        pendingOpen.value?.let { n -> machines.firstOrNull { it.name == n }?.let { open = it; showAdd = false } }
+        pendingOpen.value?.let { n -> machines.firstOrNull { it.name == n }?.let { open = it; showAdd = false; showAlerts = false } }
         pendingOpen.value = null
     }
 
@@ -79,11 +101,12 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>) 
                 if (m != null) save(machines.filter { it.name != m.name } + m)
                 showAdd = false; adding = null
             })
+            showAlerts -> AlertsScreen(machines, onBack = { showAlerts = false })
             o != null -> {
                 BackHandler { open = null }
                 DetailScreen(o, onBack = { open = null })
             }
-            else -> HomeScreen(machines, onOpen = { open = it }, onAdd = { adding = null; showAdd = true },
+            else -> HomeScreen(machines, onOpen = { open = it }, onAdd = { adding = null; showAdd = true }, onAlerts = { showAlerts = true },
                 onRemove = { m -> save(machines.filter { it != m }) },
                 onUpdate = { m -> save(machines.map { if (it.name == m.name) m else it }) })
         }
@@ -92,7 +115,7 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>) 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(machines: List<Machine>, onOpen: (Machine) -> Unit, onAdd: () -> Unit, onRemove: (Machine) -> Unit, onUpdate: (Machine) -> Unit) {
+fun HomeScreen(machines: List<Machine>, onOpen: (Machine) -> Unit, onAdd: () -> Unit, onAlerts: () -> Unit, onRemove: (Machine) -> Unit, onUpdate: (Machine) -> Unit) {
     val live = remember { mutableStateMapOf<String, Live>() }
     var removing by remember { mutableStateOf<Machine?>(null) }
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -125,7 +148,7 @@ fun HomeScreen(machines: List<Machine>, onOpen: (Machine) -> Unit, onAdd: () -> 
         topBar = {
             TopAppBar(title = { Text("🪁 kite", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = K.panel),
-                actions = { IconButton(onClick = onAdd) { Icon(Icons.Default.Add, "Add machine") } })
+                actions = { if (machines.isNotEmpty()) AlertBell(onAlerts); IconButton(onClick = onAdd) { Icon(Icons.Default.Add, "Add machine") } })
         },
     ) { pad ->
         if (machines.isEmpty()) {
