@@ -116,6 +116,41 @@ object Api {
         } finally { c.disconnect() }
     }
     suspend fun action(m: Machine, id: String) = Job.parse(JSONObject(call(m, "/v1/actions/" + Uri.encode(id), "POST")))
+
+    /** POST with a JSON body; returns the response body. */
+    suspend fun postJson(m: Machine, path: String, body: JSONObject, timeoutMs: Int = 45000): String = withContext(Dispatchers.IO) {
+        val c = URL(m.url + path).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 6000; c.readTimeout = timeoutMs
+            c.setRequestProperty("Authorization", "Bearer " + m.token)
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = c.responseCode
+            val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+            if (code >= 400) throw ApiError(runCatching { JSONObject(text).getString("error") }.getOrNull() ?: "HTTP $code")
+            text
+        } finally { c.disconnect() }
+    }
+
+    // Public access (Funnel) on the server.
+    suspend fun funnel(m: Machine) = FunnelState.parse(JSONObject(call(m, "/v1/funnel", timeoutMs = 20000)))
+    suspend fun funnelSet(m: Machine, on: Boolean) = FunnelState.parse(JSONObject(postJson(m, "/v1/funnel/" + if (on) "on" else "off", JSONObject())))
+    suspend fun funnelAllow(m: Machine, ip: String, note: String) = FunnelState.parse(JSONObject(postJson(m, "/v1/funnel/allow", JSONObject().put("ip", ip).put("note", note))))
+    suspend fun funnelUnallow(m: Machine, ip: String) = FunnelState.parse(JSONObject(postJson(m, "/v1/funnel/unallow", JSONObject().put("ip", ip))))
+}
+
+data class AllowedIp(val ip: String, val note: String, val added: String)
+data class PublicHit(val ip: String, val count: Int, val rejected: Int, val last: String, val lastPath: String, val allowed: Boolean)
+data class FunnelState(val on: Boolean, val url: String, val allow: List<AllowedIp>, val recent: List<PublicHit>) {
+    companion object {
+        fun parse(o: JSONObject) = FunnelState(
+            o.optBoolean("on"), o.optString("url"),
+            (o.optJSONArray("allow") ?: JSONArray()).objs().map { AllowedIp(it.optString("ip"), it.optString("note"), it.optString("added")) },
+            (o.optJSONArray("recent") ?: JSONArray()).objs().map {
+                PublicHit(it.optString("ip"), it.optInt("count"), it.optInt("rejected"), it.optString("last"), it.optString("lastPath"), it.optBoolean("allowed"))
+            },
+        )
+    }
 }
 
 // ---------- models ----------
@@ -131,6 +166,7 @@ data class Lan(val mac: String, val ip: String, val wired: Boolean, val iface: S
 data class Info(
     val name: String, val kind: String, val os: String, val docker: Boolean, val allowKill: Boolean, val actions: List<ActionDef>,
     val screen: Boolean = false, val wake: Boolean = false, val lan: Lan? = null, val control: Boolean = false,
+    val funnel: Boolean = false,
 ) {
     val isPC get() = kind == "pc"
     companion object {
@@ -139,7 +175,7 @@ data class Info(
             (o.optJSONArray("actions") ?: JSONArray()).objs().map { ActionDef(it.getString("id"), it.optString("label"), it.optString("group", "Actions"), it.optBoolean("confirm")) },
             o.optBoolean("screen"), o.optBoolean("wake"),
             o.optJSONObject("lan")?.let { Lan(it.optString("mac"), it.optString("ip"), it.optBoolean("wired"), it.optString("iface")) },
-            o.optBoolean("control"),
+            o.optBoolean("control"), o.optBoolean("funnel"),
         )
     }
 }

@@ -58,7 +58,7 @@ fun DetailScreen(m: Machine, onBack: () -> Unit) {
         }
     }
     val i = info
-    val tabs = buildList { add("Overview"); if (i?.screen == true) add("Screen"); add("Control"); add("Processes"); if (i?.docker == true) add("Containers") }
+    val tabs = buildList { add("Overview"); if (i?.screen == true) add("Screen"); add("Control"); add("Processes"); if (i?.docker == true) add("Containers"); if (i?.funnel == true) add("Public") }
     val cur = tabs.getOrNull(tab) ?: "Overview"
 
     LaunchedEffect(m, cur) {
@@ -116,6 +116,7 @@ fun DetailScreen(m: Machine, onBack: () -> Unit) {
                         try { Api.kill(m, p.pid); say("Ended ${p.name}"); procs = Api.processes(m) } catch (e: Exception) { say("✗ ${e.message}") }
                     }
                 }
+                "Public" -> PublicAccess(m, ::say) { a -> ask = a }
                 "Containers" -> Containers(cts) { c, verb ->
                     val go: suspend () -> Unit = {
                         say("$verb ${c.name}…")

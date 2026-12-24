@@ -20,7 +20,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 //go:embed web
 var webFS embed.FS
@@ -160,6 +160,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /v1/input", s.auth(s.input))
 	mux.HandleFunc("GET /v1/alerts", s.auth(s.alerts.handle))
 	mux.HandleFunc("POST /v1/alerts/test", s.auth(s.alerts.test))
+	mux.HandleFunc("GET /v1/funnel", s.auth(s.funnelState))
+	mux.HandleFunc("POST /v1/funnel/{verb}", s.auth(s.funnelChange))
 
 	// Local dashboard only: other machines (peers) shown through this agent, so their tokens never reach the browser.
 	mux.HandleFunc("GET /v1/peers", s.localOnly(func(w http.ResponseWriter, r *http.Request) {
@@ -200,7 +202,7 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 		"name": s.cfg.Name, "kind": s.cfg.Kind, "os": runtime.GOOS, "version": version,
 		"docker": s.cfg.Docker, "allowKill": s.cfg.AllowKill, "actions": acts, "local": s.localUI(r),
 		"screen": s.cfg.screenOn() && screenSupported, "control": s.cfg.controlOn() && screenSupported, "wake": s.cfg.Wake, "lan": lanInfo(),
-		"alerts": !s.cfg.Alerts.Off,
+		"alerts": !s.cfg.Alerts.Off, "funnel": s.cfg.Funnel != "",
 	})
 }
 

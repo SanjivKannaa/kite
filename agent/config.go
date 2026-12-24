@@ -45,6 +45,7 @@ type Config struct {
 	Screen    *bool       `json:"screen,omitempty"`  // clients may view the screen (default: on for Windows)
 	Control   *bool       `json:"control,omitempty"` // clients may move the mouse and type (default: on for Windows, needs screen)
 	Wake      bool        `json:"wake"`              // this machine sends Wake-on-LAN packets for the phone (server)
+	Funnel    string      `json:"funnel,omitempty"`  // path of the public-access helper (magickite-funnel), run with sudo -n
 	Actions   []Action    `json:"actions"`
 	Peers     []Peer      `json:"peers,omitempty"`
 	Alerts    AlertConfig `json:"alerts"`
