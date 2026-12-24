@@ -74,6 +74,13 @@ packet. The app remembers the PC's MAC while the PC is on; when it's off the car
 - Control Panel → Power Options → "Choose what the power buttons do": turn off **Fast startup** (it blocks WoL from shutdown).
 - Works reliably over Ethernet. Over Wi-Fi most PCs only wake from sleep, not from shut down.
 
+## Public access (server)
+The **Public** tab (server only, when config `funnel` names the helper) turns the Tailscale Funnel for
+https://magickite.your-tailnet.ts.net/ on and off and manages the public IP allowlist: every public visitor whose IP is
+not listed is rejected by nginx. "Recent public visitors" shows the last 24 h from nginx's public.log with a one-tap
+**Allow**. The agent runs `sudo -n /usr/local/sbin/magickite-funnel …` (root-owned; validates IPs: public only, at
+most /16 or /48), which edits /etc/nginx/public-allow.conf, tests and reloads nginx. Setup: ~/work/magickite-config/SETUP-LOG.md.
+
 ## Config
 `~/.config/kite/config.json` (server) or `%LOCALAPPDATA%\kite\config.json` (PC), created on first start, mode 600.
 - `token`: rotate by editing it and restarting; re-pair the phone afterwards.
@@ -97,7 +104,7 @@ The APK builds in Docker (`bb-android-build` image, Gradle cache volume shared w
 ## API (all need `Authorization: Bearer <token>`)
 `GET /v1/info · /v1/metrics · /v1/history?since=<ms> · /v1/processes · /v1/containers · /v1/jobs · /v1/pair`,
 `GET /v1/screen?w=&q=&m=primary` (JPEG), `POST /v1/actions/{id} · /v1/containers/{id}/{start|stop|restart} ·
-/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/alerts/test`, `GET /v1/alerts?after=<id>&wait=<s≤55>` (long poll:
+/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/alerts/test · /v1/funnel/{on|off|allow|unallow} {ip,note}`, `GET /v1/funnel`, `GET /v1/alerts?after=<id>&wait=<s≤55>` (long poll:
 `{events, active, last}`), `POST /v1/input {m, events:[{t:move|down|up|click|scroll|text|key, x, y, b, n, s, k}]}`.
 PC dashboard only: `GET/POST /v1/peers`, `DELETE /v1/peers/{name}`, `/peer/{name}/v1/…` (proxied with the peer's token).
 
