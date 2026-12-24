@@ -59,7 +59,7 @@ fun PublicAccess(m: Machine, say: (String) -> Unit, confirm: (Ask) -> Unit) {
                     if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     else Switch(checked = s.on, onCheckedChange = { on ->
                         if (on) confirm(Ask("Turn on public access?",
-                            "Every app except Vaultwarden gets a public name (<app>.your-tailnet.ts.net), reachable only from the " +
+                            "Budget Buddy, Cockpit and the portal become reachable from the internet, but only from the " +
                                 (if (s.allow.isEmpty()) "allowed IPs (none yet, so nobody gets in)." else "${s.allow.size} allowed IP(s).")) {
                             busy = true
                             try { st = Api.funnelSet(m, true); say("✓ Public access on") } catch (e: Exception) { say("✗ ${e.message}") }
@@ -112,7 +112,7 @@ fun PublicAccess(m: Machine, say: (String) -> Unit, confirm: (Ask) -> Unit) {
                                 color = if (h.allowed) K.ok else K.dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (!h.allowed) TextButton(enabled = !busy, onClick = {
-                            confirm(Ask("Allow ${h.ip}?", "Visitors from ${h.ip} will reach every public app (each app's own login; admin apps also need your Google login).") {
+                            confirm(Ask("Allow ${h.ip}?", "Visitors from ${h.ip} will get in (Budget Buddy login; Cockpit and portal also need your Google login).") {
                                 busy = true
                                 try { st = Api.funnelAllow(m, h.ip, "from kite"); say("✓ Allowed ${h.ip}") } catch (e: Exception) { say("✗ ${e.message}") }
                                 busy = false
