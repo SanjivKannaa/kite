@@ -177,6 +177,7 @@ async function renderMachine() {
         <div class="legend"><span><b style="background:var(--cpu)"></b>CPU °C</span><span id="lgGpuT"><b style="background:var(--gpu)"></b>GPU °C</span></div></div>
       <div class="card"><h3>Network</h3><canvas id="cNet"></canvas>
         <div class="legend"><span><b style="background:var(--cpu)"></b>Down</span><span><b style="background:var(--vram)"></b>Up</span></div></div>
+      ${i.bluetooth ? `<div class="card" id="btCard"><h3>Bluetooth <span id="btTools"></span></h3><div id="bt"><span class="sub">Loading…</span></div></div>` : ""}
       <div class="card" id="gpuCard" hidden><h3>GPU</h3><div class="kv" id="gpuKV"></div></div>
       <div class="card"><h3>System</h3><div class="kv" id="sysKV"></div></div>
       <div class="card"><h3>Disks</h3><div id="disks"></div></div>
@@ -190,6 +191,7 @@ async function renderMachine() {
   renderActions();
   st.hist = null;
   tick(true);
+  if (location.hash === "#bluetooth" && $("#btCard")) setTimeout(() => $("#btCard").scrollIntoView({block: "center"}), 400);
 }
 
 function renderActions() {
@@ -221,6 +223,7 @@ async function tick(first) {
     if (!st.hist) st.hist = h; else for (const k of Object.keys(h)) if (Array.isArray(h[k])) { st.hist[k].push(...h[k]); st.hist[k] = st.hist[k].slice(-900); }
     paint(st);
     if (first || tickN % 2 === 0) api(m.base, "/v1/processes").then(p => { if (cur === name) paintProcs(p); }).catch(() => {});
+    if (st.info.bluetooth && !btBusy && (first || tickN % 4 === 0)) loadBT(m).catch(() => {});
     if (st.info.docker && (first || tickN % 5 === 0)) api(m.base, "/v1/containers").then(c => { if (cur === name) paintContainers(c); }).catch(() => {});
   } catch (e) { st.up = false; toast(name + ": " + e.message); }
   renderTabs(); tickN++;
@@ -323,6 +326,36 @@ function paintContainers(cs) {
     if (v !== "start" && !await confirmBox(`${v[0].toUpperCase() + v.slice(1)} ${n}?`, `Container ${n} on ${cur}.`)) return;
     b.disabled = true; toast(`${v} ${n}…`);
     try { await api(M().base, `/v1/containers/${b.dataset.c}/${v}`, {method: "POST"}); toast(`✓ ${v} ${n}`); paintContainers(await api(M().base, "/v1/containers")); } catch (e) { toast("✗ " + e.message); b.disabled = false; }
+  });
+}
+
+// Bluetooth devices: battery, connect / disconnect (pair and forget where the machine supports it)
+const btIcon = {headset: "🎧", headphones: "🎧", speaker: "🔊", mouse: "🖱️", keyboard: "⌨️", gamepad: "🎮", pen: "🖊️", phone: "📱", watch: "⌚", computer: "💻", other: "🔹"};
+let btBusy = "";
+async function loadBT(m) { const s = await api(m.base, "/v1/bluetooth"); if (cur === m.name && !btBusy) paintBT(m, s); }
+function paintBT(m, s) {
+  if (!$("#bt")) return;
+  $("#btTools").innerHTML = s.canPair ? `<button class="btn small" id="btScan" ${s.scanning ? "disabled" : ""}>${s.scanning ? "Searching…" : "Find new devices"}</button>` : "";
+  if (s.canPair) $("#btScan").onclick = async () => { try { paintBT(m, await api(m.base, "/v1/bluetooth/scan", {method: "POST"})); } catch (e) { toast("✗ " + e.message); } };
+  const color = d => !d.connected ? "var(--dim)" : d.battery <= 20 ? "var(--hot)" : d.battery <= 40 ? "var(--warn)" : "var(--ok)";
+  $("#bt").innerHTML = (s.error ? `<div class="sub">${esc(s.error)}</div>` : "") + (s.devices.map(d => {
+    const b = (v, label, cls = "") => `<button class="btn small ${cls}" data-bt="${esc(d.id)}" data-v="${v}" data-n="${esc(d.name)}">${label}</button>`;
+    return `<div style="margin-bottom:12px" title="${esc(d.id)}"><div style="display:flex;align-items:center;gap:8px"><span>${btIcon[d.kind] || btIcon.other}</span>
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.name)} <span class="sub">${d.connected ? "connected" : d.paired ? "not connected" : "new"}</span></span>
+      ${d.battery != null ? `<b style="color:${color(d)}">${d.battery}%</b>` : ""}
+      ${!d.paired ? b("pair", "Pair") : (d.canDisconnect ? b("disconnect", "Disconnect") : "") + (d.canConnect ? b("connect", "Connect") : "") + (s.canPair ? b("forget", "Forget", "danger") : "")}</div>
+      ${d.battery != null ? `<div class="bar"><i style="width:${d.battery}%;background:${color(d)}"></i></div>` : ""}${d.hint ? `<div class="sub" style="font-size:12px">${esc(d.hint)}</div>` : ""}</div>`; }).join("")
+    || (s.error ? "" : `<span class="sub">No paired devices.${s.canPair ? " Put a device in pairing mode, then Find new devices." : ""}</span>`));
+  $("#bt").querySelectorAll("[data-bt]").forEach(x => x.onclick = async () => {
+    const v = x.dataset.v, n = x.dataset.n;
+    if (v === "forget" && !await confirmBox(`Forget ${n}?`, `${n} has to be paired with ${m.name} again to use it there.`)) return;
+    btBusy = n; $("#bt").querySelectorAll("button").forEach(y => y.disabled = true); x.textContent = "…";
+    let st = null;
+    try { st = await api(m.base, `/v1/bluetooth/${x.dataset.bt}/${v}`, {method: "POST"}); toast(`✓ ${n}: ${{connect: "connected", disconnect: "disconnected", pair: "paired", forget: "forgotten"}[v]}`); }
+    catch (e) { toast(`✗ ${n}: ${e.message}`, 6000); }
+    btBusy = "";
+    if (cur !== m.name) return;
+    st ? paintBT(m, st) : loadBT(m).catch(() => {});
   });
 }
 

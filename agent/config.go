@@ -29,6 +29,15 @@ type Peer struct {
 	Token string `json:"token"`
 }
 
+// WidgetConfig is the desktop battery widget (Windows). Its right-click menu and the tray menu change these.
+type WidgetConfig struct {
+	Off bool `json:"off,omitempty"`
+	X   *int `json:"x,omitempty"` // top-left corner, screen pixels; nil = top right
+	Y   *int `json:"y,omitempty"`
+	Top bool `json:"top,omitempty"` // above other windows instead of on the desktop
+	All bool `json:"all,omitempty"` // also show devices that are not connected
+}
+
 type Config struct {
 	Name      string   `json:"name"`
 	Kind      string   `json:"kind"`   // "server" or "pc": only changes how clients lay out the dashboard
@@ -36,19 +45,21 @@ type Config struct {
 	PublicURL string   `json:"public_url,omitempty"`
 	Token     string   `json:"token"`
 	// LocalUI lets the dashboard on 127.0.0.1 work without the token (Windows app). Never set it behind a proxy.
-	LocalUI   bool        `json:"local_ui"`
-	Docker    bool        `json:"docker"`
-	GPU       string      `json:"gpu"`               // "none", "auto" (nvidia-smi if present, else Windows counters), "nvidia"
-	LHMURL    string      `json:"lhm_url,omitempty"` // LibreHardwareMonitor web server, e.g. http://127.0.0.1:8085/data.json
-	AllowKill bool        `json:"allow_kill"`        // clients may end processes
-	Builtins  bool        `json:"builtins"`          // OS power/media actions (Windows)
-	Screen    *bool       `json:"screen,omitempty"`  // clients may view the screen (default: on for Windows)
-	Control   *bool       `json:"control,omitempty"` // clients may move the mouse and type (default: on for Windows, needs screen)
-	Wake      bool        `json:"wake"`              // this machine sends Wake-on-LAN packets for the phone (server)
-	Funnel    string      `json:"funnel,omitempty"`  // path of the public-access helper (magickite-funnel), run with sudo -n
-	Actions   []Action    `json:"actions"`
-	Peers     []Peer      `json:"peers,omitempty"`
-	Alerts    AlertConfig `json:"alerts"`
+	LocalUI   bool         `json:"local_ui"`
+	Docker    bool         `json:"docker"`
+	GPU       string       `json:"gpu"`               // "none", "auto" (nvidia-smi if present, else Windows counters), "nvidia"
+	LHMURL    string       `json:"lhm_url,omitempty"` // LibreHardwareMonitor web server, e.g. http://127.0.0.1:8085/data.json
+	AllowKill bool         `json:"allow_kill"`        // clients may end processes
+	Builtins  bool         `json:"builtins"`          // OS power/media actions (Windows)
+	Screen    *bool        `json:"screen,omitempty"`  // clients may view the screen (default: on for Windows)
+	Control   *bool        `json:"control,omitempty"` // clients may move the mouse and type (default: on for Windows, needs screen)
+	Wake      bool         `json:"wake"`              // this machine sends Wake-on-LAN packets for the phone (server)
+	Funnel    string       `json:"funnel,omitempty"`  // path of the public-access helper (magickite-funnel), run with sudo -n
+	Actions   []Action     `json:"actions"`
+	Peers     []Peer       `json:"peers,omitempty"`
+	Alerts    AlertConfig  `json:"alerts"`
+	Bluetooth *bool        `json:"bluetooth,omitempty"` // list, connect and disconnect Bluetooth devices (default: on)
+	Widget    WidgetConfig `json:"widget,omitzero"`     // Windows: Bluetooth battery widget on the desktop
 
 	mu   sync.Mutex
 	path string
@@ -139,6 +150,23 @@ func (c *Config) Save() error {
 		return err
 	}
 	return os.Rename(tmp, c.path)
+}
+
+func (c *Config) bluetoothOn() bool { return c.Bluetooth == nil || *c.Bluetooth }
+
+func (c *Config) widget() WidgetConfig {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.Widget
+}
+
+func (c *Config) setWidget(f func(*WidgetConfig)) {
+	c.mu.Lock()
+	f(&c.Widget)
+	c.mu.Unlock()
+	if err := c.Save(); err != nil {
+		logf("save config: %v", err)
+	}
 }
 
 func (c *Config) screenOn() bool {

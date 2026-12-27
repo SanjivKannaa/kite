@@ -67,6 +67,7 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>, 
     var machines by remember { mutableStateOf(Store.load(ctx)) }
     var open by remember { mutableStateOf<Machine?>(null) }
     var showAlerts by remember { mutableStateOf(false) }
+    var showBt by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf<Machine?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     // ask once for the notification permission (Android 13+), so alerts can show
@@ -79,7 +80,7 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>, 
         }
     }
     LaunchedEffect(pendingAlerts.value) {
-        if (pendingAlerts.value) { showAlerts = true; open = null; showAdd = false }
+        if (pendingAlerts.value) { showAlerts = true; open = null; showAdd = false; showBt = false }
         pendingAlerts.value = false
     }
 
@@ -90,7 +91,7 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>, 
         pendingLink.value = null
     }
     LaunchedEffect(pendingOpen.value) {
-        pendingOpen.value?.let { n -> machines.firstOrNull { it.name == n }?.let { open = it; showAdd = false; showAlerts = false } }
+        pendingOpen.value?.let { n -> machines.firstOrNull { it.name == n }?.let { open = it; showAdd = false; showAlerts = false; showBt = false } }
         pendingOpen.value = null
     }
 
@@ -102,11 +103,12 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>, 
                 showAdd = false; adding = null
             })
             showAlerts -> AlertsScreen(machines, onBack = { showAlerts = false })
+            showBt -> BluetoothScreen(machines, onBack = { showBt = false })
             o != null -> {
                 BackHandler { open = null }
                 DetailScreen(o, onBack = { open = null })
             }
-            else -> HomeScreen(machines, onOpen = { open = it }, onAdd = { adding = null; showAdd = true }, onAlerts = { showAlerts = true },
+            else -> HomeScreen(machines, onOpen = { open = it }, onAdd = { adding = null; showAdd = true }, onAlerts = { showAlerts = true }, onBluetooth = { showBt = true },
                 onRemove = { m -> save(machines.filter { it != m }) },
                 onUpdate = { m -> save(machines.map { if (it.name == m.name) m else it }) })
         }
@@ -115,7 +117,7 @@ fun App(pendingLink: MutableState<String?>, pendingOpen: MutableState<String?>, 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(machines: List<Machine>, onOpen: (Machine) -> Unit, onAdd: () -> Unit, onAlerts: () -> Unit, onRemove: (Machine) -> Unit, onUpdate: (Machine) -> Unit) {
+fun HomeScreen(machines: List<Machine>, onOpen: (Machine) -> Unit, onAdd: () -> Unit, onAlerts: () -> Unit, onBluetooth: () -> Unit, onRemove: (Machine) -> Unit, onUpdate: (Machine) -> Unit) {
     val live = remember { mutableStateMapOf<String, Live>() }
     var removing by remember { mutableStateOf<Machine?>(null) }
     var ask by remember { mutableStateOf<Ask?>(null) }
@@ -148,7 +150,7 @@ fun HomeScreen(machines: List<Machine>, onOpen: (Machine) -> Unit, onAdd: () -> 
         topBar = {
             TopAppBar(title = { Text("🪁 kite", fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = K.panel),
-                actions = { if (machines.isNotEmpty()) AlertBell(onAlerts); IconButton(onClick = onAdd) { Icon(Icons.Default.Add, "Add machine") } })
+                actions = { IconButton(onClick = onBluetooth) { Icon(Icons.Default.Bluetooth, "Bluetooth devices") }; if (machines.isNotEmpty()) AlertBell(onAlerts); IconButton(onClick = onAdd) { Icon(Icons.Default.Add, "Add machine") } })
         },
     ) { pad ->
         if (machines.isEmpty()) {

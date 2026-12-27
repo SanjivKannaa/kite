@@ -156,7 +156,8 @@ func allowFirewall() {
 	windows.ShellExecute(0, verb, exe, args, nil, windows.SW_HIDE)
 }
 
-func runApp(ctx context.Context, cfg *Config, cfgPath string, created bool) {
+func runApp(ctx context.Context, srv *Server, cfgPath string) {
+	cfg := srv.cfg
 	if openOnStart {
 		go func() { time.Sleep(time.Second); openDashboard(dashboardURL(cfg)) }()
 	}
@@ -168,6 +169,15 @@ func runApp(ctx context.Context, cfg *Config, cfgPath string, created bool) {
 		mOpen := systray.AddMenuItem("Open dashboard", "")
 		mPair := systray.AddMenuItem("Pair phone…", "Show the QR code for the Android app")
 		systray.AddSeparator()
+		mWid := systray.AddMenuItemCheckbox("Bluetooth battery widget", "Shows Bluetooth batteries on the desktop", !cfg.widget().Off)
+		widget := newDesktopWidget(srv, func(on bool) {
+			if on {
+				mWid.Check()
+			} else {
+				mWid.Uncheck()
+			}
+		})
+		go widget.run()
 		mAuto := systray.AddMenuItemCheckbox("Start with Windows", "", autostartOn())
 		mFW := systray.AddMenuItem("Allow phone through firewall", "Adds a Windows Firewall rule for the tailnet (asks for admin)")
 		mDir := systray.AddMenuItem("Open settings folder", "")
@@ -181,6 +191,8 @@ func runApp(ctx context.Context, cfg *Config, cfgPath string, created bool) {
 					openDashboard(dashboardURL(cfg))
 				case <-mPair.ClickedCh:
 					openDashboard(dashboardURL(cfg) + "#pair")
+				case <-mWid.ClickedCh:
+					widget.setOn(!mWid.Checked())
 				case <-mAuto.ClickedCh:
 					if mAuto.Checked() {
 						setAutostart(false)

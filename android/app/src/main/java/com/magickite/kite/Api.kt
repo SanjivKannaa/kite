@@ -133,6 +133,10 @@ object Api {
     }
 
     // Public access (Funnel) on the server.
+    suspend fun bluetooth(m: Machine) = BtState.parse(JSONObject(call(m, "/v1/bluetooth")))
+    suspend fun bluetoothScan(m: Machine) = BtState.parse(JSONObject(call(m, "/v1/bluetooth/scan", "POST")))
+    /** verb: connect, disconnect, pair, forget */
+    suspend fun bluetoothDo(m: Machine, id: String, verb: String) = BtState.parse(JSONObject(call(m, "/v1/bluetooth/$id/$verb", "POST")))
     suspend fun funnel(m: Machine) = FunnelState.parse(JSONObject(call(m, "/v1/funnel", timeoutMs = 20000)))
     suspend fun funnelSet(m: Machine, on: Boolean) = FunnelState.parse(JSONObject(postJson(m, "/v1/funnel/" + if (on) "on" else "off", JSONObject())))
     suspend fun funnelAllow(m: Machine, ip: String, note: String) = FunnelState.parse(JSONObject(postJson(m, "/v1/funnel/allow", JSONObject().put("ip", ip).put("note", note))))

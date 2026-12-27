@@ -66,7 +66,7 @@ func main() {
 	sampler.onSample = alerts.Check
 	go sampler.Run(ctx)
 	alerts.Run(ctx, sampler)
-	srv := &Server{cfg: cfg, sampler: sampler, actions: newActions(cfg), alerts: alerts, tsAddr: tailnetAddr}
+	srv := &Server{cfg: cfg, sampler: sampler, actions: newActions(cfg), alerts: alerts, bt: newBluetooth(), tsAddr: tailnetAddr}
 	h := srv.routes()
 	ok := false
 	for _, l := range cfg.Listen {
@@ -88,7 +88,7 @@ func main() {
 	if !ok && len(cfg.Listen) == 0 {
 		fatal(errors.New("nothing to listen on: set listen in the config"))
 	}
-	runApp(ctx, cfg, *cfgPath, created)
+	runApp(ctx, srv, *cfgPath)
 }
 
 var openOnStart bool

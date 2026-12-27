@@ -65,6 +65,20 @@ On the phone: 🔔 on the home screen → Alerts: on/off switch, active alerts, 
 alerts to arrive while the phone sleeps, tap **Allow background use** there (battery optimisation off for kite).
 The PC needs kite.exe 0.5+ for its alerts.
 
+## Bluetooth devices
+Phone: the Bluetooth icon on the home screen lists the devices of the phone, the PC and the server with their battery.
+PC: the **Bluetooth** card on the dashboard, for the PC itself and for added machines.
+
+| | Battery | Connect / disconnect | Pair new |
+|---|---|---|---|
+| PC (Windows) | what Windows Settings shows | headphones, headsets, speakers: both. Other classic devices: disconnect only. Low Energy mice, keyboards, controllers: neither, Windows has no call for it (they connect by themselves) | in Windows Settings |
+| Server (BlueZ) | if the device reports it | yes | **Find new**, **Pair**, **Forget**; devices that need a code can't be paired |
+| Phone | if the device reports it | tried through Android's hidden API; recent Android versions refuse it to apps, then kite opens the Bluetooth settings | in Android settings |
+
+**Desktop widget (PC)**: battery of the Bluetooth devices connected to the PC and to added machines, on the desktop behind
+other windows (visible after Win+D). Drag to move, double-click to open kite, right-click for connect / disconnect, show devices
+that are not connected, keep on top, hide. Tray menu → **Bluetooth battery widget** brings it back.
+
 ## Turn the PC on from the phone (Wake-on-LAN)
 The phone can't wake the PC itself over Tailscale, so it asks the server (same LAN, always on) to send the magic
 packet. The app remembers the PC's MAC while the PC is on; when it's off the card shows **Turn on**. One-time PC setup:
@@ -89,6 +103,8 @@ most /16 or /48), which edits /etc/nginx/public-allow.conf, tests and reloads ng
   Control uses Windows SendInput as the logged-in user, so it can't touch the lock screen or admin (UAC) windows.
 - `allow_kill`, `builtins` (Windows power/media), `docker`, `gpu` (`none`/`auto`/`nvidia`; keep `none` on magickite:
   nvidia-smi wakes its dGPU), `lhm_url`, `listen` (`tailscale:8130` = this machine's 100.x address only), `public_url`.
+- `bluetooth` (default on): list, connect and disconnect Bluetooth devices. `widget` (PC): the desktop widget, `off`,
+  `x`/`y`, `top`, `all`; its menu sets these.
 - `local_ui`: the dashboard on 127.0.0.1 works without the token (needs the `X-Kite` header, a loopback Host and no
   proxy headers). PC only; never behind nginx.
 
@@ -97,6 +113,7 @@ most /16 or /48), which edits /etc/nginx/public-allow.conf, tests and reloads ng
 ./build.sh            # agent: bin/kite (linux) + bin/kite.exe (windows tray app), then android/dist/kite.apk
 ./build.sh --no-apk
 systemctl --user restart kite
+(cd agent && go build -tags fakebt -o /tmp/kite-fake .)   # made-up Bluetooth devices, for trying the UI
 ```
 The APK builds in Docker (`bb-android-build` image, Gradle cache volume shared with bb-android). Signing key:
 `android/keystore/` (gitignored) — keep a copy, or the phone can't update in place. Bump `KITE_VERSION_CODE` for updates.
@@ -104,10 +121,11 @@ The APK builds in Docker (`bb-android-build` image, Gradle cache volume shared w
 ## API (all need `Authorization: Bearer <token>`)
 `GET /v1/info · /v1/metrics · /v1/history?since=<ms> · /v1/processes · /v1/containers · /v1/jobs · /v1/pair`,
 `GET /v1/screen?w=&q=&m=primary` (JPEG), `POST /v1/actions/{id} · /v1/containers/{id}/{start|stop|restart} ·
-/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/alerts/test · /v1/funnel/{on|off|allow|unallow} {ip,note}`, `GET /v1/funnel`, `GET /v1/alerts?after=<id>&wait=<s≤55>` (long poll:
+/v1/processes/{pid}/kill · /v1/wake {mac,ip} · /v1/alerts/test · /v1/funnel/{on|off|allow|unallow} {ip,note}`, `GET /v1/funnel`, `GET /v1/bluetooth`, `POST /v1/bluetooth/scan · /v1/bluetooth/{address}/{connect|disconnect|pair|forget}`, `GET /v1/alerts?after=<id>&wait=<s≤55>` (long poll:
 `{events, active, last}`), `POST /v1/input {m, events:[{t:move|down|up|click|scroll|text|key, x, y, b, n, s, k}]}`.
 PC dashboard only: `GET/POST /v1/peers`, `DELETE /v1/peers/{name}`, `/peer/{name}/v1/…` (proxied with the peer's token).
 
 ## Not tested yet
 The Windows-specific code (tray, GPU counters, nvidia-smi, foreground window, power/media actions, firewall, autostart)
-compiles but has only been run on Linux. Check on first install; the log is `%LOCALAPPDATA%\kite\kite.log`.
+compiles but has only been run on Linux. The desktop widget was tried under Wine; Bluetooth battery, connect and
+disconnect on Windows not at all (no hardware here). Check on first install; the log is `%LOCALAPPDATA%\kite\kite.log`.
